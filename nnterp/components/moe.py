@@ -56,6 +56,14 @@ def needs_grouped_experts(envoy: Envoy) -> str | None:
     reason = envoy.no_mixture()
     if reason:
         return reason
+    # A model may shard only some modules. Check the plan applied to these experts.
+    style_at = getattr(envoy.experts.interleaver.fragments, "style_at", None)
+    if style_at is not None:
+        style, _ = style_at(envoy.experts.path)
+        if style == "moe_tp_experts":
+            return "each rank holds a partial sum of each expert's output before the all-reduce; read routed_output"
+        if style == "ep_dispatch_experts":
+            return "expert parallelism dispatches the slots to different ranks; read routed_output"
     implementation = envoy.experts._module.config._experts_implementation
     if implementation not in ("grouped_mm", "batched_mm"):
         return (

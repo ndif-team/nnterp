@@ -288,10 +288,10 @@ Every rank runs the block, and a read of one of these values is a collective, so
 unconditionally, never under a branch on the rank. Each read costs a gather, and a copy the
 size of the whole value when gradients are on.
 
-`expert_outputs` on a mixture whose experts are split is the exception. Each rank computes
-part of every expert's neurons, so each holds a partial sum of every expert's output: the
-ranks' values add up to the whole rather than stacking into it. Read `routed_output`, which
-is whole.
+`expert_outputs` is unavailable when the experts are split. Under tensor parallelism
+each rank holds only a partial sum of each expert's output before the all-reduce.
+Under expert parallelism the slots are dispatched to different ranks. Read
+`routed_output` for the complete routed sum.
 
 ## The tokenizer
 

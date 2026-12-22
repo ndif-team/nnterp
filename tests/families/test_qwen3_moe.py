@@ -1,9 +1,10 @@
 """Qwen3-MoE, end to end."""
 
+import pytest
 import torch
 from suite import FamilySuite, LLAMA_ROWS, PROMPT, patched_checkpoint
 
-from nnterp import StandardizedTransformer
+from nnterp import StandardizedTransformer, Unavailable
 from nnterp.families import qwen3_moe
 
 
@@ -26,3 +27,22 @@ def test_the_dense_block_is_an_mlp():
         out = dense.mlp_output.save()
         y = model.layers[0].layer_output.save()
     assert torch.equal(out, down) and torch.equal(x + out, y)
+
+
+@pytest.mark.parametrize("style", ["moe_tp_experts", "ep_dispatch_experts"])
+def test_split_experts_do_not_offer_per_slot_outputs(monkeypatch, style):
+    model = StandardizedTransformer(TestQwen3Moe.REPO, dispatch=True, experts_implementation="batched_mm")
+    moe = model.layers[1].mlp
+    assert moe.support()["expert_outputs"] is None
+    # Simulate only the placement nnsight recorded for this block's experts.
+    monkeypatch.setitem(moe.experts.interleaver.fragments.tp_styles, moe.experts.path, (style, None))
+    reason = moe.support()["expert_outputs"]
+    assert reason and "routed_output" in reason
+    assert moe.support()["routed_output"] is None
+    assert model.layers[0].mlp.support()["expert_outputs"] is None
+    with pytest.raises(Unavailable, match="routed_output"):
+        with model.trace(PROMPT):
+            moe.expert_outputs.save()
+    with pytest.raises(Unavailable, match="routed_output"):
+        with model.trace(PROMPT):
+            moe.expert_outputs = 0

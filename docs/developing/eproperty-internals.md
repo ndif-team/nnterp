@@ -333,7 +333,7 @@ it, and shards the assigned whole when it is a piece. Shapes are the same on
 every rank, so every rank takes the same branch and reaches the same
 collectives. A split mixture's `expert_outputs` is a partial sum on each rank
 (read before the experts' all-reduce), not a piece along an axis; its layout
-names no split axis and it passes through as it is. `tests/test_tensor_parallel.py`
+names no split axis and `needs_grouped_experts` marks it unavailable. `tests/test_tensor_parallel.py`
 checks the rest on two CPU ranks.
 
 ### Introspection
